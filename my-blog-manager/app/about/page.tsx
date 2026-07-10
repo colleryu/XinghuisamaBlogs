@@ -46,6 +46,19 @@ function getDirActivities(dirName: string, typeLabel: '文章' | '杂谈' | '说
 
 export default async function AdminAboutPage() {
   const fullPath = path.join(process.cwd(), 'app', 'about', 'about.md');
+
+  // 🌟 每次请求时动态读取 siteConfig（绕过 Docker 卷挂载下的 HMR 缓存问题）
+  let authorName = siteConfig.authorName || "XingHuiSama";
+  let avatarUrl = siteConfig.avatarUrl || "https://bu.dusays.com/2026/03/24/69c1e38ac1846.jpg";
+  try {
+    const configPath = path.join(process.cwd(), 'siteConfig.ts');
+    const rawConfig = fs.readFileSync(configPath, 'utf8');
+    const nameMatch = rawConfig.match(/authorName\s*:\s*["']([^"']+)["']/);
+    const avatarMatch = rawConfig.match(/avatarUrl\s*:\s*["']([^"']+)["']/);
+    if (nameMatch) authorName = nameMatch[1];
+    if (avatarMatch) avatarUrl = avatarMatch[1];
+  } catch { /* fallback to import */ }
+
   let contentHtml = "博主很懒，还没有写自我介绍哦...";
   let coverImage = "https://bu.dusays.com/2026/03/24/69c23dc278c78.jpg";
 
@@ -248,6 +261,8 @@ export default async function AdminAboutPage() {
               contentHtml={contentHtml}
               coverImage={coverImage}
               activities={allActivities}
+              authorName={authorName}
+              avatarUrl={avatarUrl}
             />
           </Suspense>
 

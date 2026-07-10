@@ -1,4 +1,4 @@
-﻿import { NextRequest, NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 
 const NET_EASE_HEADERS = {
   'User-Agent':
@@ -47,13 +47,16 @@ export async function GET(request: NextRequest) {
           return { id: songId, error: 'not_found' }
         }
 
+        // 🌟 播放地址：先用 outer/url（对大部分歌有效），返回空时不阻塞
+        let streamUrl = `https://music.163.com/song/media/outer/url?id=${songId}.mp3`
+
         let lrcText = ''
         if (lrcRes && lrcRes.ok) {
           try {
             const lrcData = await lrcRes.json()
             lrcText = lrcData.lrc?.lyric || ''
           } catch {
-            /* 歌词可选，失败不影响主流程 */
+            /* 歌词可选 */
           }
         }
 
@@ -66,7 +69,7 @@ export async function GET(request: NextRequest) {
           author: artistName,
           cover: song.album?.picUrl || '',
           pic: song.album?.picUrl || '',
-          url: `https://music.163.com/song/media/outer/url?id=${songId}.mp3`,
+          url: streamUrl,
           lrc: lrcText,
         }
       } catch (error) {

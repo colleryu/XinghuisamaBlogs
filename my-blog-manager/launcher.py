@@ -16,6 +16,7 @@ import time
 import socket
 import json
 import subprocess
+import signal
 import traceback
 from cms_core.main import app
 
@@ -23,16 +24,38 @@ frontend_process = None
 WINDOW_CONFIG_FILE = os.path.join(EXE_DIR, 'window_config.json')
 
 def release_port(port):
+    """释放指定端口（跨平台：Linux 用 lsof/fuser，Windows 用 netstat/taskkill）"""
     try:
-        command = f'netstat -ano | findstr :{port}'
-        result = subprocess.check_output(command, shell=True).decode()
-        lines = result.strip().split('\n')
-        for line in lines:
-            parts = line.strip().split()
-            if len(parts) >= 5 and parts[3] == 'LISTENING':
-                pid = parts[-1]
-                subprocess.run(f'taskkill /PID {pid} /F /T', shell=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                time.sleep(0.5)
+        if os.name == 'nt':
+            # Windows: netstat + taskkill
+            command = f'netstat -ano | findstr :{port}'
+            result = subprocess.check_output(command, shell=True).decode()
+            lines = result.strip().split('\n')
+            for line in lines:
+                parts = line.strip().split()
+                if len(parts) >= 5 and parts[3] == 'LISTENING':
+                    pid = parts[-1]
+                    subprocess.run(f'taskkill /PID {pid} /F /T', shell=True,
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    time.sleep(0.5)
+        else:
+            # Linux/macOS: 使用 lsof 或 fuser 查找并杀死占用端口的进程
+            try:
+                result = subprocess.check_output(['lsof', '-ti', f':{port}'], stderr=subprocess.DEVNULL).decode().strip()
+                if result:
+                    for pid in result.split('\n'):
+                        try:
+                            os.kill(int(pid), signal.SIGKILL)
+                        except (ProcessLookupError, ValueError):
+                            pass
+                    time.sleep(0.5)
+            except (subprocess.CalledProcessError, FileNotFoundError):
+                # lsof 不可用时尝试 fuser
+                try:
+                    subprocess.run(['fuser', '-k', f'{port}/tcp'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    time.sleep(0.5)
+                except FileNotFoundError:
+                    pass
     except:
         pass
 
@@ -101,7 +124,15 @@ def run_api(port):
 
 def on_closed():
     if frontend_process:
-        subprocess.run(f"taskkill /F /T /PID {frontend_process.pid}", shell=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            # 跨平台进程终止：先优雅终止，再强制杀死
+            frontend_process.terminate()
+            try:
+                frontend_process.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                frontend_process.kill()
+        except Exception:
+            pass
     release_port(frontend_port)
     release_port(backend_port)
     os._exit(0)
@@ -116,6 +147,7 @@ if __name__ == "__main__":
 
     env_vars = os.environ.copy()
     env_vars["PORT"] = str(frontend_port)
+    env_vars["BACKEND_PORT"] = str(backend_port)  # 传给 Next.js 做 API 代理
 
     standalone_dir = os.path.join(BASE_DIR, '.next', 'standalone')
     server_js = os.path.join(standalone_dir, 'server.js')
@@ -124,7 +156,7 @@ if __name__ == "__main__":
     if os.path.exists(server_js):
         print("🚀 [生产模式] 使用 127.0.0.1 强制同步...")
         env_vars["HOSTNAME"] = "127.0.0.1"
-        frontend_process = subprocess.Popen(["node", "server.js"], cwd=standalone_dir, env=env_vars, shell=True)
+        frontend_process = subprocess.Popen(["node", "server.js"], cwd=standalone_dir, env=env_vars)
         window_url = f"http://127.0.0.1:{frontend_port}"
     else:
         print("🛠️ [开发模式] 使用 localhost 保持兼容...")
@@ -146,13 +178,13 @@ if __name__ == "__main__":
         title='星辉云端·控制台',
         url=window_url,
         width=1440, height=900, min_size=(1024, 768),
-        background_color='#0f172a', resizable=True, frameless=True, easy_drag=False, js_api=api
+        background_color='#0f172a', resizable=True, frameless=False, easy_drag=False, js_api=api
     )
 
     window.events.shown += on_shown
     window.events.closed += on_closed
 
     try:
-        webview.start(debug=True)
+        webview.start(gui='qt', debug=True)
     except KeyboardInterrupt:
         on_closed()

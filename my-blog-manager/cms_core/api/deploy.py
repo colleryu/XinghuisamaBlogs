@@ -157,7 +157,6 @@ async def init_deploy_env(request: Request):
             cwd=blog_path,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
-            shell=True,
             text=True,
             encoding='utf-8'
         )
@@ -180,7 +179,6 @@ async def publish_to_github_pages(request: Request):
             cwd=blog_path,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
-            shell=True,
             text=True,
             encoding='utf-8'
         )

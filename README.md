@@ -51,15 +51,18 @@
 
 第一步：获取无损更新器 (仅首次需要)
 
-#### 1 下载项目根目录下的 update.bat 和 update.py 文件。
+#### 1 下载项目根目录下的 update.bat、update.sh 和 update.py 文件。
 
-#### 2  将下载好的 update.bat 和 update.py 移动到你本地博客项目的最外层根目录（也就是和 my-blog-manager、XHBlogs 文件夹放在一起的地方）。
+#### 2  将下载好的文件移动到你本地博客项目的最外层根目录（也就是和 my-blog-manager、XHBlogs 文件夹放在一起的地方）。
 
 如下图所示
 
 ![img.png](picture/333.png)
 
-#### 3 双击update.bat文件实现更新，如果闪退 请使用cmd运行update.py文件
+#### 3 运行更新脚本
+
+- **Windows**: 双击 `update.bat`，如果闪退请使用 cmd 运行 `python update.py`
+- **Linux/macOS**: 在终端中运行 `./update.sh` 或 `python3 update.py`
 
 ### 3. 快速开始
 
@@ -68,8 +71,11 @@
 当你完成上述环境的配置后，恭喜你，最基础的准备工作已经搞定了！
 首先，进入 `my-blog-manager` 文件夹（**⚠️ 注意：请绝对不要重命名此文件夹，否则会导致环境路径解析失败！**）
 
-双击运行文件夹中的启动脚本：
-`Start.bat`
+运行文件夹中的启动脚本：
+
+- **Windows**: 双击 `Start.bat`
+- **Linux/macOS**: 在终端中运行 `./start.sh`
+
 脚本会自动检测并安装所需的依赖包。等待环境配置完成后，程序会自动唤起精美的后台控制台。
 
 #### ② 部署你的博客到 Vercel

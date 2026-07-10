@@ -33,6 +33,10 @@ yarn-error.log*
 # env files (can opt-in for committing if needed)
 .env*
 
+# uploaded music files (persisted via Docker volume)
+/music_uploads/*
+!/music_uploads/.gitkeep
+
 # vercel
 .vercel
 

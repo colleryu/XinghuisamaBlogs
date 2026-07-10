@@ -60,14 +60,17 @@ By using the updater, you no longer need to manually compare code, worry about p
 
 Step 1: Obtain the lossless updater (only required for the first time)
 
-#### 1. Download the update.bat and update.py files from the project's root directory.
+#### 1. Download the update.bat, update.sh and update.py files from the project's root directory.
 
-#### 2. Move the downloaded update.bat and update.py to the outermost root directory of your local blog project (i.e., alongside the my-blog-manager and XHBlogs folders).
+#### 2. Move the downloaded files to the outermost root directory of your local blog project (i.e., alongside the my-blog-manager and XHBlogs folders).
 
 As shown below:
 
 
-#### 3. Double-click the update.bat file to update. If it crashes, please run the update.py file using CMD.
+#### 3. Run the update script
+
+- **Windows**: Double-click `update.bat`. If it crashes, run `python update.py` via CMD.
+- **Linux/macOS**: Run `./update.sh` or `python3 update.py` in the terminal.
 
 ### 3. Quick Start
 
@@ -76,8 +79,11 @@ As shown below:
 Once you have completed the environment configuration above, the basic preparation is done.
 First, enter the `my-blog-manager` folder (**⚠️ Note: Do not rename this folder under any circumstances, or environment path resolution will fail!**)
 
-Double-click to run the startup script in the folder:
-`Start.bat`
+Run the startup script in the folder:
+
+- **Windows**: Double-click `Start.bat`
+- **Linux/macOS**: Run `./start.sh` in the terminal
+
 The script will automatically detect and install the required dependencies. Once the environment configuration is complete, the program will launch the backend console.
 
 #### ② Deploy Your Blog to Vercel

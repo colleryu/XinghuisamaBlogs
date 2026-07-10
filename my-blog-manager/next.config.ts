@@ -8,6 +8,21 @@ const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
   },
+  // 🌟 允许 pywebview/Linux 通过 127.0.0.1 和 localhost 访问开发资源（解决跨域拦截）
+  allowedDevOrigins: ['127.0.0.1', 'localhost'],
+
+  // 🌟 API 代理：将 /api/* 转发到 Python 后端，彻底解决跨域问题
+  async rewrites() {
+    const backendHost = process.env.BACKEND_HOST || 'localhost';
+    const backendPort = process.env.BACKEND_PORT || '8000';
+    return [
+      {
+        source: '/api/:path*',
+        destination: `http://${backendHost}:${backendPort}/api/:path*`,
+      },
+    ];
+  },
+
   // 👇 终极大招 1：屏蔽所有 TypeScript 类型报错！
   typescript: {
     ignoreBuildErrors: true,

@@ -1,0 +1,34 @@
+# ============================================
+# 🐍 Python 后端镜像（煤球 CMS API）
+# ============================================
+FROM python:3.12-slim
+
+WORKDIR /app
+
+# 安装系统依赖（ssh 客户端用于部署功能）
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends openssh-client git && \
+    rm -rf /var/lib/apt/lists/*
+
+# 安装 Python 依赖
+RUN pip install --no-cache-dir \
+    fastapi \
+    uvicorn \
+    "python-multipart" \
+    requests \
+    httpx \
+    PyYAML \
+    markdown \
+    markdownify
+
+# 复制后端代码
+COPY cms_core/ ./cms_core/
+COPY data/ ./data/
+COPY siteConfig.ts ./siteConfig.ts
+
+# 确保数据目录存在
+RUN mkdir -p manager_data/drafts posts chatters moments /root/.ssh
+
+EXPOSE 53285
+
+CMD ["uvicorn", "cms_core.main:app", "--host", "0.0.0.0", "--port", "53285", "--reload"]

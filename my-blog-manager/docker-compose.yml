@@ -1,0 +1,62 @@
+# ============================================
+# 🌟 星辉云端·控制台 Docker Compose
+#   一键启动：docker compose up
+# ============================================
+
+services:
+  # --- Python 后端 API ---
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: xinghui-backend
+    ports:
+      - "53285:53285"
+    environment:
+      - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-}
+    volumes:
+      # 数据持久化：挂载内容目录
+      - ./data:/app/data
+      - ./manager_data:/app/manager_data
+      - ./posts:/app/posts
+      - ./chatters:/app/chatters
+      - ./moments:/app/moments
+      # siteConfig 可被后端修改后写回
+      - ./siteConfig.ts:/app/siteConfig.ts
+      - ./app/about/about.md:/app/app/about/about.md
+      # SSH 密钥（部署用）
+      - ~/.ssh:/root/.ssh:ro
+      # 🌟 源码热更新：挂载 Python 代码目录
+      - ./cms_core:/app/cms_core
+      # 🌟 本地音乐存储
+      - ./music_uploads:/app/music_uploads
+    restart: unless-stopped
+    networks:
+      - xinghui-net
+
+  # --- Next.js 前端 ---
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    container_name: xinghui-frontend
+    ports:
+      - "3030:3000"
+    environment:
+      - BACKEND_HOST=backend
+      - BACKEND_PORT=53285
+    volumes:
+      # 挂载源码实现热更新
+      - .:/app
+      # 排除 node_modules 避免跨平台二进制不兼容
+      - /app/node_modules
+      - /app/.next
+    depends_on:
+      - backend
+    restart: unless-stopped
+    networks:
+      - xinghui-net
+
+networks:
+  xinghui-net:
+    driver: bridge

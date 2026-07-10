@@ -84,24 +84,76 @@ export function MusicProvider({ children }: { children: ReactNode }) {
     let isMounted = true;
     const fetchMusicData = async () => {
       try {
-        const res = await fetch(`/api/music?ids=${siteConfig.cloudMusicIds.join(',')}`);
-        const rawResults = await res.json();
+        const allIds = siteConfig.cloudMusicIds || [];
+        const neteaseIds = allIds.filter((id: string) => !id.startsWith('local:'));
+        const localIds = allIds.filter((id: string) => id.startsWith('local:'));
 
-        const mergedPlaylist = rawResults
-          .filter((song: any) => song && song.url && !song.error)
-          .map((song: any) => ({
-            id: song.id || Math.random().toString(),
-            title: song.name || '未知歌曲',
-            artist: song.artist || song.author || '未知歌手',
-            cover: song.cover || song.pic || 'https://bu.dusays.com/2026/03/24/69c24230a5ff8.jpg',
-            src: song.url,
-            lrcUrl: null,
-            lyrics: song.lrc ? parseLrc(song.lrc) : []
-          }));
+        const neteaseSongs: any[] = [];
+        const localSongs: any[] = [];
+
+        // 1. 获取网易云歌曲
+        if (neteaseIds.length > 0) {
+          try {
+            const res = await fetch(`/api/music?ids=${neteaseIds.join(',')}`);
+            const raw = await res.json();
+            (Array.isArray(raw) ? raw : []).forEach((song: any) => {
+              if (song && song.url) {
+                neteaseSongs.push({
+                  id: song.id,
+                  title: song.name || '未知歌曲',
+                  artist: song.artist || song.author || '未知歌手',
+                  cover: song.cover || song.pic || '',
+                  src: song.url,
+                  lrcUrl: null,
+                  lyrics: song.lrc ? parseLrc(song.lrc) : [],
+                });
+              }
+            });
+          } catch { /* 网易云失败不影响本地音乐 */ }
+        }
+
+        // 2. 🌟 获取本地音乐
+        if (localIds.length > 0) {
+          try {
+            const res = await fetch('/api/music/local/list');
+            const data = await res.json();
+            if (data.success && data.data) {
+              const localMeta: Record<string, any> = {};
+              for (const s of data.data) localMeta[s.id] = s;
+
+              for (const localId of localIds) {
+                const info = localMeta[localId];
+                if (info) {
+                  // 尝试加载歌词
+                  let lrcText = '';
+                  if (info.lrc_file) {
+                    try {
+                      const lrcRes = await fetch(`/api/music/local/lrc/${info.lrc_file}`);
+                      const lrcData = await lrcRes.json();
+                      if (lrcData.success) lrcText = lrcData.lrc;
+                    } catch { /* 歌词可选 */ }
+                  }
+
+                  localSongs.push({
+                    id: localId,
+                    title: info.name || '本地音乐',
+                    artist: info.artist || '本地音乐',
+                    cover: '',
+                    src: `/api/music/local/stream/${info.filename}`,
+                    lrcUrl: null,
+                    lyrics: lrcText ? parseLrc(lrcText) : [],
+                  });
+                }
+              }
+            }
+          } catch { /* 本地列表失败不阻塞 */ }
+        }
+
+        const mergedPlaylist = [...neteaseSongs, ...localSongs];
 
         if (isMounted) {
           if (mergedPlaylist.length > 0) setPlaylist(mergedPlaylist);
-          else setCurrentLyric("云端链路受阻");
+          else setCurrentLyric("没有可播放的歌曲");
           setIsLoading(false);
         }
       } catch (error) {

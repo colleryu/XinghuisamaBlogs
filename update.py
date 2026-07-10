@@ -45,7 +45,7 @@ def main():
     # 4. 精准替换文件（再也不怕空格和换行符了！）
     print_step("[2/4] 执行核心文件精准替换...")
     files_to_update = [
-        "update.py", "update.bat",
+        "update.py", "update.bat", "update.sh",
         "LICENSE", "README.md", "scripts/checkConfig.mjs", "README_en.md",
 
         # 前端文件
@@ -71,7 +71,7 @@ def main():
         "my-blog-manager/.gitignore", "my-blog-manager/launcher.py", "my-blog-manager/public",
         "my-blog-manager/package.json", "my-blog-manager/package-lock.json",
         "my-blog-manager/postcss.config.mjs", "my-blog-manager/run_me.py",
-        "my-blog-manager/Start.bat", "my-blog-manager/tsconfig.json"
+        "my-blog-manager/Start.bat", "my-blog-manager/start.sh", "my-blog-manager/tsconfig.json"
     ]
 
     checkout_cmd = f"git checkout origin/main -- {' '.join(files_to_update)}"

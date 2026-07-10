@@ -42,7 +42,11 @@ export default function FloatingPlayer() {
           className="w-10 h-10 rounded-full border border-white/50 shadow-sm flex-shrink-0 overflow-hidden relative animate-[spin_6s_linear_infinite] pointer-events-none"
           style={{ animationPlayState: isPlaying ? 'running' : 'paused' }}
         >
-          <img src={currentSong.cover} alt="cover" className="w-full h-full object-cover" />
+          {currentSong.cover ? (
+            <img src={currentSong.cover} alt="cover" className="w-full h-full object-cover" />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center bg-indigo-100 dark:bg-indigo-900/50 text-lg">🎵</div>
+          )}
           <div className="absolute inset-0 bg-black/10"></div>
           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-2.5 h-2.5 bg-white/80 backdrop-blur-sm rounded-full shadow-inner"></div>
         </div>

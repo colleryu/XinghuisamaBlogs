@@ -26,6 +26,7 @@ function SettingsContent() {
   const { showToast } = useToast();
 
   const [formData, setFormData] = useState<any>({
+    newMusicId: "",
     authorName: siteConfig.authorName || "",
     bio: siteConfig.bio || "",
     avatarUrl: siteConfig.avatarUrl || "",
@@ -53,7 +54,8 @@ function SettingsContent() {
   });
 
   const [queryLoading, setQueryLoading] = useState(false);
-  const [queryResult, setQueryResult] = useState<any>(null);
+  const [queryResult, setQueryResult] = useState<any>(null); // 单个结果或搜索结果数组
+  const [queryResultList, setQueryResultList] = useState<any[] | null>(null); // 搜索模式下的多结果
   const [musicDetails, setMusicDetails] = useState<Record<string, any>>({});
 
   useEffect(() => {
@@ -62,7 +64,10 @@ function SettingsContent() {
         const configRes = await fetch(`/backend_config.json?t=${Date.now()}`);
         const configData = await configRes.json();
 
-        const res = await fetch(`http://127.0.0.1:${configData.api_port}/api/config/get`, { cache: 'no-store' });
+        const res = await fetch(`/api/config/get`, { cache: 'no-store' });
+        if (!res.ok) {
+          throw new Error(`后端服务返回错误状态: ${res.status}`);
+        }
         const data = await res.json();
 
         if (data.success && data.data) {
@@ -100,7 +105,10 @@ function SettingsContent() {
     try {
       const configRes = await fetch(`/backend_config.json?t=${Date.now()}`);
       const configData = await configRes.json();
-      const res = await fetch(`http://127.0.0.1:${configData.api_port}/api/music/query/${id}`, { cache: 'no-store' });
+      const res = await fetch(`/api/music/query/${id}`, { cache: 'no-store' });
+      if (!res.ok) {
+        return { error: true, id, name: `后端服务不可用 (${res.status})` };
+      }
       const data = await res.json();
       return data.success ? data.data : { error: true, id, name: "查询失败或无版权" };
     } catch (error) {
@@ -130,18 +138,37 @@ function SettingsContent() {
 
   const queryMusic = async () => {
     if (!formData.newMusicId) {
-      showToast("ID不能为空哦", "warning");
+      showToast("请输入歌曲 ID 或歌名来搜索", "warning");
       return;
     }
     setQueryLoading(true);
     setQueryResult(null);
+    setQueryResultList(null);
 
-    const info = await fetchMusicDetail(formData.newMusicId);
-    if (info && !info.error) {
-      setQueryResult(info);
-      showToast("获取成功！", "success");
+    const res = await fetch(`/api/music/query/${formData.newMusicId}`, { cache: 'no-store' });
+    if (!res.ok) {
+      showToast(`后端服务不可用 (${res.status})`, "error");
+      setQueryLoading(false);
+      return;
+    }
+    const data = await res.json();
+    if (!data.success) {
+      showToast(data.message || "未找到该歌曲", "error");
+      setQueryLoading(false);
+      return;
+    }
+
+    // 🌟 智能分流：数组 = 搜索结果，对象 = 单曲查询
+    if (Array.isArray(data.data)) {
+      if (data.data.length === 0) {
+        showToast("未找到任何匹配歌曲", "error");
+      } else {
+        setQueryResultList(data.data);
+        showToast(`🔍 找到 ${data.data.length} 首歌曲`, "success");
+      }
     } else {
-      showToast(info?.name || "未找到该歌曲", "error");
+      setQueryResult(data.data);
+      showToast("获取成功！", "success");
     }
     setQueryLoading(false);
   };
@@ -150,21 +177,30 @@ function SettingsContent() {
     const newList = [...formData.cloudMusicIds];
     newList.splice(index, 1);
     handleUpdate('cloudMusicIds', newList);
+    // 🌟 立即持久化到 siteConfig.ts，防止重启后丢失
+    fetch('/api/config/update', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ updates: { cloudMusicIds: newList } }),
+    }).catch(e => console.error('自动保存 cloudMusicIds 失败:', e));
     showToast("已移除一首歌曲", "success");
   };
 
-  const confirmAddMusic = () => {
-    if (!queryResult) return;
-    const targetId = String(queryResult.id);
+  const confirmAddMusic = (song?: any) => {
+    const target = song || queryResult;
+    if (!target) return;
+    const targetId = String(target.id);
     const exists = formData.cloudMusicIds.some((id: string | number) => String(id) === targetId);
 
     if (exists) {
-      showToast(`⚠️ 《${queryResult.name}》已经在列表里啦，不要重复添加！`, "warning");
+      showToast(`⚠️ 《${target.name}》已经在列表里啦，不要重复添加！`, "warning");
     } else {
       handleUpdate('cloudMusicIds', [...formData.cloudMusicIds, targetId]);
-      setMusicDetails(prev => ({ ...prev, [targetId]: queryResult }));
-      setQueryResult(null);
-      handleUpdate('newMusicId', '');
+      setMusicDetails(prev => ({ ...prev, [targetId]: target }));
+      if (!song) {
+        setQueryResult(null);
+        handleUpdate('newMusicId', '');
+      }
       showToast("✅ 成功存入播放列表！", "success");
     }
   };
@@ -228,7 +264,7 @@ function SettingsContent() {
               {activeTab === 'profile' && <ProfileSection key="profile" formData={formData} handleUpdate={handleUpdate} pushToQueue={pushToQueue} />}
               {activeTab === 'display' && <DisplaySection key="display" />}
               {activeTab === 'background' && <BackgroundSection key="background" formData={formData} handleUpdate={handleUpdate} pushToQueue={pushToQueue} />}
-              {activeTab === 'music' && <MusicSection key="music" formData={formData} handleUpdate={handleUpdate} pushToQueue={pushToQueue} musicDetails={musicDetails} queryMusic={queryMusic} queryLoading={queryLoading} queryResult={queryResult} confirmAddMusic={confirmAddMusic} removeSong={removeSong} />}
+              {activeTab === 'music' && <MusicSection key="music" formData={formData} handleUpdate={handleUpdate} pushToQueue={pushToQueue} musicDetails={musicDetails} queryMusic={queryMusic} queryLoading={queryLoading} queryResult={queryResult} queryResultList={queryResultList} confirmAddMusic={confirmAddMusic} removeSong={removeSong} />}
               {activeTab === 'gallery' && <GallerySection key="gallery" formData={formData} handleUpdate={handleUpdate} pushToQueue={pushToQueue} />}
               {activeTab === 'footer' && <FooterSection key="footer" formData={formData} handleUpdate={handleUpdate} pushToQueue={pushToQueue} />}
               {activeTab === 'danmaku' && <DanmakuSection key="danmaku" formData={formData} handleUpdate={handleUpdate} pushToQueue={pushToQueue} />}
